@@ -124,7 +124,8 @@ export class StockLevelsRepository {
             updated_at = now()
         WHERE warehouse_id = $1
           AND product_id = $2
-          AND on_hand + $3 >= 0
+          -- Keep on-hand at or above reserved so adjustments never consume promised stock.
+          AND on_hand + $3 >= reserved
         RETURNING ${stockLevelColumns}
       `,
       [warehouseId, productId, delta]

@@ -54,12 +54,12 @@ describe("StockLevelsRepository", () => {
     expect(sql).toContain("reserved >= $3");
   });
 
-  it("adjusts on hand with a non-negative guard", async () => {
+  it("adjusts on hand without reducing below reserved stock", async () => {
     const db = new CapturingDb([{ warehouseId: "w1", productId: "p1", onHand: 7, reserved: 0 }]);
     await new StockLevelsRepository().adjustOnHand(db, "w1", "p1", -2);
 
     const sql = db.calls[0]!.sql;
     expect(sql).toContain("on_hand = on_hand + $3");
-    expect(sql).toContain("on_hand + $3 >= 0");
+    expect(sql).toContain("on_hand + $3 >= reserved");
   });
 });

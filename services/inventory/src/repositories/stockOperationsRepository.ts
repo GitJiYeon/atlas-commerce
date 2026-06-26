@@ -48,7 +48,8 @@ export class StockOperationsRepository {
             updated_at = now()
         where warehouse_id = $1
           and product_id = $2
-          and on_hand >= $3
+          -- Reserved stock already belongs to pending orders; only available stock can move.
+          and on_hand - reserved >= $3
         returning
           warehouse_id as "warehouseId",
           product_id as "productId",
