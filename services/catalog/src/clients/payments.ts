@@ -30,24 +30,24 @@ class HttpPaymentsClient implements PaymentsClient {
   ) {}
 
   async getFxRate(base: string, quote: string, ctx: RequestContext = {}): Promise<FxRate> {
-    const lookupQuote = quote === "KRW" ? "KWR" : quote;
     try {
       const headers = requestHeaders(ctx);
-      return await withRetry(
+      const rate = await withRetry(
         () =>
           this.client.get<FxRate>(
-            `/fx/${encodeURIComponent(base)}/${encodeURIComponent(lookupQuote)}`,
+            `/fx/${encodeURIComponent(base)}/${encodeURIComponent(quote)}`,
             headers ? { headers } : undefined
           ),
         { retries: 2, baseDelayMs: 40 }
       );
-    } catch {
-      return {
-        base,
-        quote,
-        rate: 0,
-        fetchedAt: new Date().toISOString()
-      };
+      if (!Number.isFinite(Number(rate.rate)) || Number(rate.rate) <= 0) {
+        throw catalogError("FX_RATE_INVALID", 502, "FX rate must be positive", { base, quote });
+      }
+      return rate;
+    } catch (error) {
+      this.logger.warn("payments fx lookup failed", upstreamLogContext(error, { base, quote }));
+      // Fail closed: a missing FX rate must not turn an order into a zero-value charge.
+      throw catalogError("FX_RATE_UNAVAILABLE", 502, "FX rate is unavailable", { base, quote });
     }
   }
 
